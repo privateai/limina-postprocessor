@@ -133,6 +133,13 @@ It stores names rather than census positions, so editing the census data does no
 invalidate it and no rebuild is needed. Trim the name lists and the names that remain
 keep exactly the protection they had.
 
+## Same name twice
+
+A first name is never paired with a surname derived from it, so `Daniel Daniel`,
+`Daniel Daniels` and `Danielle Daniels` cannot be emitted. There is nothing to
+configure and no setting to pass — the rule is always in force. It takes 2,237 pairs
+(0.011%) off the pool. See the README for the three tiers and what they keep.
+
 ## Before scaling up
 
 - **Names are not unique across documents.** The processor keeps no state between
