@@ -45,4 +45,7 @@ packages = ["limina_postprocessor", "limina_postprocessor.handlers"]
 # blocked_pairs.bin is required at runtime -- NamePool refuses to construct without
 # it. famous_names_blocklist.txt is deliberately left out: it is a 189 MB build input
 # for scripts/build_blocklist.py, and nothing in the package reads it.
-limina_postprocessor = ["data/census_data/*.json", "data/blocked_pairs.bin"]
+# A data file reaches an install only if it is listed below. Keep
+# data/gender_lexicon/*.json: NameHandler always loads it and raises if it is absent.
+limina_postprocessor = ["data/census_data/*.json", "data/gender_lexicon/*.json",
+                        "data/blocked_pairs.bin"]

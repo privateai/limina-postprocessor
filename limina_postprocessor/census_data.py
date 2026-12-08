@@ -3,6 +3,14 @@
 
 Separate from the modules that use them so that `blocklist` and `name_pool` can both
 read the lists without importing each other.
+
+Both first-name lists load through `load_first_names`; the directory says which:
+
+* ``data/census_data/`` -- the approved set, the only names that may be emitted.
+* ``data/gender_lexicon/`` -- recognition only, never emitted.
+
+The lexicon is a superset of the approved set, so re-copy it whenever the approved
+list is re-triaged. Nothing here detects drift between the two.
 """
 
 import json
@@ -20,22 +28,23 @@ FIRST_NAME_FILES = (('male', 'male_first_names.json'),
 #: Census data shipped with the package.
 DEFAULT_CENSUS_DATA = str(Path(__file__).parent / 'data' / 'census_data')
 
+#: Wide first-name list shipped with the package, for gender recognition only.
+DEFAULT_GENDER_LEXICON = str(Path(__file__).parent / 'data' / 'gender_lexicon')
 
-def load_first_names(census_data_dir: str) -> Dict[str, List[str]]:
+
+def load_first_names(first_names_dir: str) -> Dict[str, List[str]]:
     """Return {gender: [first names]}, each name assigned exactly one gender.
 
-    Where a name appears in both census files the higher count wins, and ties go to
-    male.
-
-    One gender per name does two things. It lets `GenderDetector` resolve every name
-    the pool can emit, and it keeps full names unique -- a unisex name sitting in both
-    pools could pair with the same surname twice.
+    Reads whichever of the two lists the directory names. Where a name appears in
+    both files the higher count wins and ties go to male, so each name gets exactly
+    one gender: what the pool needs to keep full names unique, and what a lookup
+    needs to give one answer.
     """
-    census_dir = Path(census_data_dir)
+    names_dir = Path(first_names_dir)
 
     counts: Dict[str, Dict[str, float]] = {}
     for gender, filename in FIRST_NAME_FILES:
-        for entry in _read_json(census_dir / filename):
+        for entry in _read_json(names_dir / filename):
             name = ' '.join(entry['name'].split()).upper()
             if name:
                 counts.setdefault(name, {'male': 0.0, 'female': 0.0})

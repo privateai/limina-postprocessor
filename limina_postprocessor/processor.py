@@ -225,7 +225,8 @@ def main():
     parser.add_argument('--output', help='Where to write the result '
                                          '(default: <input>_processed.json)')
     parser.add_argument('--census-data',
-                        help='Override the packaged census data directory')
+                        help='Override the packaged census data directory -- the '
+                             'approved names replacements are drawn from')
     parser.add_argument('--seed', type=int,
                         help='Reproduce a previous run (default: seed from the clock)')
     args = parser.parse_args()
@@ -238,8 +239,13 @@ def main():
     default_output = input_path.parent / f"{input_path.stem}_processed.json"
     output_path = args.output or str(default_output)
 
-    processor = DEIDPostProcessor(census_data_dir=args.census_data,
-                                  seed=args.seed)
+    # A missing data directory exits with one line rather than a traceback.
+    try:
+        processor = DEIDPostProcessor(census_data_dir=args.census_data,
+                                      seed=args.seed)
+    except FileNotFoundError as missing:
+        print(missing, file=sys.stderr)
+        return 1
     processor.process_file(str(input_path), output_path)
     processor.print_statistics()
     print(f"\nWrote {output_path}")

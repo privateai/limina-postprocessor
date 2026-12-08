@@ -3,7 +3,8 @@
 
 from typing import Dict, List, Optional, Tuple
 
-from ..census_data import DEFAULT_CENSUS_DATA
+from ..census_data import (DEFAULT_CENSUS_DATA, DEFAULT_GENDER_LEXICON,
+                           load_first_names)
 from ..name_pool import NamePool
 from .base_handler import BaseEntityHandler
 from .gender_detector import (SUFFIX_TITLES, TITLES_LONGEST_FIRST,
@@ -54,14 +55,14 @@ class NameHandler(BaseEntityHandler):
 
         self.pool = NamePool(census_data_dir or DEFAULT_CENSUS_DATA, seed=seed,
                              blocklist_index=blocklist_index)
-        # The detector reads its lookup from the pool, so the two cannot disagree
-        # about a name's gender and the census files are parsed only once.
-        self.gender_detector = GenderDetector(self.pool.first_names)
+        # The detector gets the pool's own names so the two cannot disagree about an
+        # emittable name, plus the lexicon, which only ever widens recognition.
+        self.gender_detector = GenderDetector(
+            self.pool.first_names, load_first_names(DEFAULT_GENDER_LEXICON))
 
         # Within-document coreference. Replacements are held as (first, surname)
-        # rather than joined, because recovering a half from a joined name needs a
-        # split, and splitting truncates the six census first names that contain a
-        # space ("Jo Ann", "Maria De Fatima", "Le Roy").
+        # rather than joined: splitting a joined name back apart truncates the four
+        # approved first names containing a space ("Jo Ann", "Lee Ann").
         self._replacement_for_first: Dict[str, Tuple[str, str]] = {}
         self._replacement_for_last: Dict[str, Tuple[str, str]] = {}
 

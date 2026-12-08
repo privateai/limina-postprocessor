@@ -47,21 +47,31 @@ class GenderDetector:
     """Resolves a name to 'male', 'female', or None.
 
     None means undetermined and the caller decides what to do with it. There is no
-    network fallback: a name absent from the census lists is simply unresolved.
+    network fallback: a name in neither of its two lists is simply unresolved.
     """
 
-    def __init__(self, first_names: Dict[str, List[str]]):
-        """Build the lookup from gender-resolved name pools.
+    def __init__(self, first_names: Dict[str, List[str]],
+                 lexicon: Dict[str, List[str]]):
+        """Build the lookup: the approved set first, then the lexicon fills the gaps.
 
-        Takes the pools `NamePool` has already built rather than re-reading the census
-        files. Besides halving the parse cost, this makes it impossible for the
-        detector and the name source to disagree about a name's gender.
+        `first_names` is the emittable approved set, `lexicon` the wider
+        recognition-only list. `setdefault` means the lexicon never overrides an
+        approved name's gender, which settles the 23 unisex names the two lists
+        disagree about (`Aubrey`, `Kris`) in the approved set's favour.
         """
-        self._gender_of_first_name = {
+        self._gender_of_first_name: Dict[str, str] = {
             name.upper(): gender
             for gender, names in first_names.items()
             for name in names
         }
+        for gender, names in lexicon.items():
+            for name in names:
+                self._gender_of_first_name.setdefault(name.upper(), gender)
+
+    @property
+    def recognised_names(self) -> int:
+        """How many distinct first names resolve to a gender."""
+        return len(self._gender_of_first_name)
 
     def detect_gender(self, name_text: str) -> Optional[str]:
         """Return the gender implied by an honorific, else by the first name."""
