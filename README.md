@@ -96,8 +96,7 @@ This resets at each document.
 
 **Gender.** Two tiers: a leading honorific (`Mr.`, `Mrs.`, `Ms.`, `Miss`), then a
 lookup of the first name against a 12,018-name census table. `Dr.` and `Prof.` are
-recognised but imply nothing. Unresolved names get a coin flip. A title only matches
-with whitespace after it, so "Drew" is not read as `Dr`. See
+recognised but imply nothing. Unresolved names get a coin flip. A title only matches with whitespace after it, so "Drew" is not read as `Dr`. See
 [Gender recognition](#gender-recognition).
 
 **Honorifics** are split off, never re-generated, and restored unchanged:
@@ -203,73 +202,28 @@ and the retries cost nothing measurable.
 
 ## Gender recognition
 
-Recognising the gender of a name that arrives in a document and choosing a name to
-send back out are different problems, so they read different lists.
+Recognising an incoming name and choosing one to send back out are different
+problems, so they read different lists.
 
 | | recognised | emitted |
 |---|---|---|
 | List | `data/gender_lexicon/` | `data/census_data/` |
 | First names | 12,018 | 3,148 |
-| Restricted to approved names | no | **yes** |
 | Can appear in output | **never** | yes |
 
-The names arriving in a document are whatever the real world contains; the names
-going out are restricted to the set the client approved. Cutting the census lists
-down to the approved set therefore cost recognition that nothing required it to
-lose — it fell from 12,018 first names to 3,148, which is **90.7% of census
-respondents down from 100%**. The missing 9.3% got a coin flip, so about half of
-them — `Juan`, `Tiffany`, `Alma`, `Manuel`, `Pearl`, `Juanita` — came back as the
-wrong gender.
+The gender lexicon costs 776 KB and **+13.2ms at start-up, once**, and nothing per call.
 
-The lexicon restores that. It is read for lookups only: no draw ever touches it, so
-every emitted name still comes from the approved set and the famous-name blocklist
-is unaffected. It costs 776 KB on disk and nothing per call — `detect_gender` stays
-at ~2.3µs, since a bigger lookup table is still one dict lookup.
+**Always on, no setting.** What may be emitted is a policy choice; what arrives in a
+document is not. A missing lexicon fails loudly, like a missing blocklist index.
 
-Start-up goes from 20.6ms to 33.8ms, **+13.2ms**, once. About 9ms of that is the
-shared loader doing work the lexicon does not need: it sorts the names and resolves
-each one's gender from census counts, which only the pool requires. Precomputing the
-assignment into the shipped file would cut it to ~1ms. That is deliberately not
-done — see [Keeping the two lists in step](#keeping-the-two-lists-in-step), where
-the files' byte-identical provenance is the only audit trail they have. On the
-documented pattern — build one `DEIDPostProcessor`, reuse it across documents — the
-13ms is paid once and is invisible against 17,961 documents/sec. `run_postprocessor`
-rebuilds per call, so loop over a list rather than calling it per document.
+Where the two lists disagree about a unisex name (`Aubrey`, `Kris`, 23 in all) the
+approved set wins. A name in neither still gets a coin flip. A bare surname usually
+has no first name to look up, though 1,264 of the 6,456 surnames are also lexicon
+first names and do resolve.
 
-Where the two lists disagree about a unisex name — `Aubrey`, `Frankie`, `Kris`, 23
-in all — the approved set wins, so the lexicon only ever fills gaps and never
-reassigns a name the pool can emit. That is a compatibility guarantee, not a claim
-to the better answer: all 23 are names where triage deleted one of the two census
-rows, and on full counts the deleted row is usually the majority one.
-
-**The lexicon is always on and has no setting.** Recognising an incoming name is not
-a policy choice — only what may be emitted is — so there is nothing to pass and no
-call to turn it off. A missing lexicon is an incomplete install and fails loudly,
-the same as a missing blocklist index.
-
-A name in neither list still gets a coin flip.
-
-A bare surname is *usually* ungenderable — there is no first name to look up — but
-not always, because some surnames are also first names. `Adams`, `Ali` and `Ahmed`
-are all in the lexicon as first names, so a lone `NAME_FAMILY` now resolves to a
-gender for **1,264 of the 6,456 surnames (19.6%)**, up from 531 (8.2%) before the
-lexicon. That costs nothing: a `NAME_FAMILY` draw discards the first name anyway, so
-the gender only decides which pool the discarded half came from.
-
-**Known limitation.** The lookup takes the first whitespace-separated word, so a
-multi-word first name is never matched whole. Four approved names are affected, and
-`Lee Ann` resolves through `Lee` and comes back male although the list calls it
-female. Fixing it means longest-matching the leading words in the detector — a
-separate change from this one.
-
-### Keeping the two lists in step
-
-The lexicon files are byte-identical to the first-name lists this package shipped at
-commit `3776ab1`, before triage narrowed them, and there is no script that rebuilds
-them. So they are a copy of the approved set's own source at an earlier filter
-stage, and **re-triaging the approved list will silently put the two out of step** —
-nothing in the package or the tests can detect that. Re-copy the lexicon when the
-approved list changes.
+**Known limitation.** Only the first whitespace-separated word is looked up, so a
+multi-word first name never matches whole: `Lee Ann` resolves through `Lee` to male
+although the list calls it female. Four approved names are affected.
 
 ---
 
