@@ -95,7 +95,7 @@ Alice       (NAME_GIVEN)   -> Metta
 This resets at each document.
 
 **Gender.** Two tiers: a leading honorific (`Mr.`, `Mrs.`, `Ms.`, `Miss`), then a
-lookup of the first name against a 12,018-name census table. `Dr.` and `Prof.` are
+lookup of the first name against a 12,011-name census table. `Dr.` and `Prof.` are
 recognised but imply nothing. Unresolved names get a coin flip. A title only matches with whitespace after it, so "Drew" is not read as `Dr`. See
 [Gender recognition](#gender-recognition).
 
@@ -208,7 +208,7 @@ problems, so they read different lists.
 | | recognised | emitted |
 |---|---|---|
 | List | `data/gender_lexicon/` | `data/census_data/` |
-| First names | 12,018 | 3,148 |
+| First names | 12,011 | 3,148 |
 | Can appear in output | **never** | yes |
 
 The gender lexicon costs 776 KB and **+13.2ms at start-up, once**, and nothing per call.
