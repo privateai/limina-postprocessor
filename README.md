@@ -148,56 +148,6 @@ That lets famous names through on **8.7% of replacements**, roughly 1 in 11. The
 rate is this high because the triaged name lists keep the common names, which are
 the ones public figures have.
 
-## Same name twice
-
-The cross join will pair a first name with a surname derived from it. Those read as
-a generator artefact rather than as a person, so **2,237 pairs** are rejected on top
-of the blocklist, in three tiers:
-
-| Tier | Example | Rule |
-|---|---|---|
-| Equal | `Daniel Daniel`, `Lee Lee` | identical once folded, at any length |
-| One inside the other | `Daniel Daniels`, `Adam Adams` | the shorter is a prefix of the longer, from 4 letters up |
-| Shared stem | `Danielle Daniels` | 5+ shared leading letters covering 75% of the shorter name |
-
-Comparison runs on folded names, so `José Jose` and `O'Brien Obrien` are caught too.
-
-The tiers test a shared **prefix**, not a shared substring. Asking only whether one
-name appears anywhere inside the other is the simpler rule and the wrong one: it
-also throws out `Al Walker`, `Al Hall`, `Abraham Ha` and `Abe McCabe`, which is 3,848
-of the 6,127 pairs it catches — more collateral than signal.
-
-The 4-letter floor on the middle tier is what keeps `Abe Abernathy` and `Al Allen`
-while taking `Adam Adams`. It does mean real-looking patronymics go with it —
-`John Johnson`, `Phil Phillips`, `Cole Coleman` — which is the cost of catching the
-`Adam Adams` class at all. Raising `MIN_CONTAINED` in `similarity.py` to 5 keeps
-those 605 pairs and lets `Adam Adams` through.
-
-**The rule is always on and has no setting.** A pool that can emit `Daniel Daniel`
-has a bug, not a configuration, so there is nothing to pass and no call to change.
-
-### What it costs
-
-| | without the rule | with it |
-|---|---|---|
-| Replacing one name | 5.93µs | 6.11µs |
-| A document with four names | 28.7µs | 29.6µs |
-| Start-up | 20.1ms | 26.8ms |
-
-About **3% slower** — roughly 164,000 names a second instead of 169,000.
-
-Start-up takes 6.7ms longer, once. That is the package stripping accents and
-punctuation off all 9,604 names up front, so the check never has to do it again
-while running.
-
-Only one step got slower: choosing the two names. That step is about a fifth of the
-work in replacing a name, so although it is 13% slower on its own, callers only see
-3%.
-
-When the rule rejects a pair, another is chosen instead. This is rare — 2,237 pairs
-are banned out of 20.3 million, so a re-pick happens about once every 9,000 names —
-and the retries cost nothing measurable.
-
 ---
 
 ## Gender recognition
