@@ -64,7 +64,7 @@ Every other entity type — dates, addresses, IDs — passes through untouched.
 |---|---|
 | First names | 3,148 (1,098 male / 2,050 female) |
 | Surnames | 6,456 |
-| **Distinct full names reachable** | **18,730,547** |
+| **Distinct full names reachable** | **18,728,822** |
 | On disk | 6.3 MB |
 
 First names are the US Census lists plus Ontario birth registrations (1917–2024,
@@ -76,6 +76,10 @@ million of them fit in 6.3 MB.
 
 Each first name belongs to exactly one gender pool, so a replacement always matches
 the gender the detector found.
+
+These are the names that may be **emitted**. The names the post-processor can
+**recognise** are a separate, much longer list — see
+[Gender recognition](#gender-recognition).
 
 ## Behaviour
 
@@ -91,9 +95,9 @@ Alice       (NAME_GIVEN)   -> Metta
 This resets at each document.
 
 **Gender.** Two tiers: a leading honorific (`Mr.`, `Mrs.`, `Ms.`, `Miss`), then a
-lookup of the first name against the census table. `Dr.` and `Prof.` are recognised
-but imply nothing. Unresolved names get a coin flip. A title only matches with
-whitespace after it, so "Drew" is not read as `Dr`.
+lookup of the first name against a 12,011-name census table. `Dr.` and `Prof.` are
+recognised but imply nothing. Unresolved names get a coin flip. A title only matches with whitespace after it, so "Drew" is not read as `Dr`. See
+[Gender recognition](#gender-recognition).
 
 **Honorifics** are split off, never re-generated, and restored unchanged:
 `"Dr. John Smith"` → `"Dr. Rajvir Schulman"`.
@@ -143,6 +147,33 @@ limina_postprocessor.DEIDPostProcessor(blocklist_index='')
 That lets famous names through on **8.7% of replacements**, roughly 1 in 11. The
 rate is this high because the triaged name lists keep the common names, which are
 the ones public figures have.
+
+---
+
+## Gender recognition
+
+Recognising an incoming name and choosing one to send back out are different
+problems, so they read different lists.
+
+| | recognised | emitted |
+|---|---|---|
+| List | `data/gender_lexicon/` | `data/census_data/` |
+| First names | 12,011 | 3,148 |
+| Can appear in output | **never** | yes |
+
+The gender lexicon costs 776 KB and **+13.2ms at start-up, once**, and nothing per call.
+
+**Always on, no setting.** What may be emitted is a policy choice; what arrives in a
+document is not. A missing lexicon fails loudly, like a missing blocklist index.
+
+Where the two lists disagree about a unisex name (`Aubrey`, `Kris`, 23 in all) the
+approved set wins. A name in neither still gets a coin flip. A bare surname usually
+has no first name to look up, though 1,264 of the 6,456 surnames are also lexicon
+first names and do resolve.
+
+**Known limitation.** Only the first whitespace-separated word is looked up, so a
+multi-word first name never matches whole: `Lee Ann` resolves through `Lee` to male
+although the list calls it female. Four approved names are affected.
 
 ---
 
@@ -196,6 +227,9 @@ processor.print_statistics()
 processor.seed
 ```
 
+`census_data_dir` overrides the approved names that may be emitted. The wider
+gender-recognition list is always loaded and has no setting.
+
 ### `run_postprocessor(deid_output, census_data_dir=None, seed=None)`
 
 Convenience wrapper that builds a processor per call, so the name data is re-read each
@@ -209,8 +243,12 @@ limina_postprocessor/
 ├── processor.py      document walk, offset tracking, run_postprocessor, CLI
 ├── name_pool.py      the seeded draw, with the blocklist check
 ├── blocklist.py      reads the blocklist index
+├── similarity.py     rejects 'Daniel Daniels' and the like
 ├── census_data.py    loads the census name lists
-├── data/             census JSON + the blocklist index
+├── data/
+│   ├── census_data/     approved names, the only ones emitted
+│   ├── gender_lexicon/  wider list, read for gender recognition only
+│   └── blocked_pairs.bin
 └── handlers/
     ├── base_handler.py      per-document cache + interface
     ├── name_handler.py      entity -> replacement
@@ -224,9 +262,11 @@ limina_postprocessor/
 **The same replacement appears in two documents.** Expected — see
 [Limits](#limits). Most likely on `NAME_GIVEN` or `NAME_FAMILY`.
 
-**A name's gender looks wrong.** The lists are US- and Ontario-centric, so
-international first names often miss both tiers and fall back to a coin flip. A bare
-surname has no first name to look up, so it is ungenderable by construction.
+**A name's gender looks wrong.** The lookup list is US- and Ontario-centric, so a
+first name from outside those registries can still miss both tiers and fall back to
+a coin flip. To widen recognition further, add names to
+`data/gender_lexicon/male_first_names.json` / `female_first_names.json` — nothing in
+there is ever emitted, so it does not have to be an approved list.
 
 **Results differ between runs.** By design. Pass `seed=` to fix the output.
 

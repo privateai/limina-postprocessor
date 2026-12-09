@@ -27,7 +27,8 @@ python3 -c "import limina_postprocessor; print(limina_postprocessor.__version__)
 ```
 
 There is nothing to download and nothing to install beyond the package itself. The
-name data ships in the repo: 0.5 MB of census JSON plus a 22.2 MB blocklist index.
+name data ships in the repo: 0.5 MB of approved census JSON, a 0.8 MB first-name
+list used only to recognise gender, and a 22.2 MB blocklist index.
 
 ## Run the samples
 
@@ -59,7 +60,7 @@ python3 -m limina_postprocessor.processor --input in.json --output out.json --se
 | `--input` | DEID JSON file: one document or a list |
 | `--output` | defaults to `<input>_processed.json` |
 | `--seed` | reproduce a previous run |
-| `--census-data` | override the packaged census data directory |
+| `--census-data` | override the packaged census data directory — the approved names replacements are drawn from |
 
 ## Use it from code
 
